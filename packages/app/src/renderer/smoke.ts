@@ -986,6 +986,9 @@ export async function runSmoke(app: App): Promise<void> {
 	await check('properties: "Add property" at the top of a note, reached from the keyboard (↑ from the text or the table, ↓ from the title)', async () => {
 		const problems: string[] = [];
 		const note = await vault.create('Add property keys.md', 'First line\nSecond\n');
+		// Another note with the same names and other values, so a field reached opens its list of suggestions.
+		const other = await vault.create('Add property keys other.md', '---\ncourse: Contracts\nweek: five\nreading: Ch 3\n---\nOther\n');
+		await until(() => !!app.metadataCache.getFileCache(other)?.frontmatter, 3000);
 		const leaf = workspace.getLeaf(false);
 		await leaf.openFile(note);
 		await sleep(200);
@@ -1043,6 +1046,22 @@ export async function runSmoke(app: App): Promise<void> {
 		key(document.activeElement!, 'ArrowUp');
 		await sleep(60);
 		if (!(document.activeElement as HTMLElement | null)?.matches('textarea.inline-title')) problems.push(`↑ from the first property went to ${(document.activeElement as HTMLElement | null)?.className}`);
+		// A field whose list of suggestions opened when it was reached: ↑ still moves up, by values and by names.
+		// (The offscreen window has no focus, so focus() fires no focus event: it is sent here, as a click would.)
+		const reach = (el: HTMLElement) => { el.focus(); el.dispatchEvent(new FocusEvent('focus')); };
+		reach(valueOf('week')!);
+		await sleep(60);
+		if (!document.querySelector('.mod-property-suggest')) problems.push('no suggestions opened on reaching a value used elsewhere (the check below needs them)');
+		key(document.activeElement!, 'ArrowUp');
+		await sleep(60);
+		if (document.activeElement !== valueOf('course')) problems.push(`↑ from a value with its suggestions open went to ${(document.activeElement as HTMLElement | null)?.className}`);
+		const nameOf = (k: string) => view.contentEl.querySelector<HTMLInputElement>(`.cm-properties .metadata-property[data-key="${k}"] .metadata-property-key input`);
+		reach(nameOf('week')!);
+		await sleep(60);
+		if (!document.querySelector('.mod-property-suggest')) problems.push('no suggestions opened on reaching a name');
+		key(document.activeElement!, 'ArrowUp');
+		await sleep(60);
+		if (document.activeElement !== nameOf('course')) problems.push(`↑ from a name with its suggestions open went to ${(document.activeElement as HTMLElement | null)?.className}`);
 		// Enter in a value saves it and goes to the "+ Add property" under the table; pressing it opens a new row, and ↓ from it goes to the text.
 		valueOf('week')!.focus();
 		valueOf('week')!.select();
@@ -1065,6 +1084,7 @@ export async function runSmoke(app: App): Promise<void> {
 		leaf.detach();
 		await sleep(80);
 		await vault.delete(note);
+		await vault.delete(other);
 		return problems.length === 0 || problems.join('; ');
 	});
 

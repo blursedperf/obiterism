@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **↑ moves up through properties again.** Reaching a property's name or value opens the names or values used in other notes, and that list took ↑ for itself, so ↑ stayed in the field. Until you type or choose with ↓, ↑ now closes the list and moves up a row (or to the title from the first).
+
 ## v1.11.3
 
 - **+ Add property sits under the properties.** It moved from the Properties heading to a row under the table. **Enter** in a value saves it and moves there, so **Enter** again adds another property and **↓** goes on to the note's first line. **↑** and **↓** move between the rows; from the first row, **↑** goes to the title.

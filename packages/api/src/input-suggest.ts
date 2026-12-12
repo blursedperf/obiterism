@@ -2,7 +2,8 @@
  * Suggestions under a text field: the same popup as the editor's, for a field outside the editor (a property's
  * name or value). It opens when the field is focused (everything, the field's own value first) or typed in (what
  * matches); ↑↓ choose, Enter or Tab takes the chosen one, Escape closes it. Typing something not in the list and
- * pressing Enter keeps what was typed.
+ * pressing Enter keeps what was typed. ↑ before anything is chosen or typed closes the list and is left to the field's
+ * owner, so it still moves up a table of fields (the properties) when the list opened only because a field was reached.
  */
 import { fuzzyScore, pointerMoved } from './util';
 
@@ -122,7 +123,9 @@ export class InputSuggest {
 		const n = this.items.length;
 		switch (e.key) {
 			case 'ArrowDown': e.preventDefault(); e.stopImmediatePropagation(); this.select((this.selected + 1) % n); break;
-			case 'ArrowUp': e.preventDefault(); e.stopImmediatePropagation(); this.select((this.selected - 1 + n) % n); break;
+			case 'ArrowUp':
+				if (this.selected < 0 && !this.typed) { this.close(); break; }
+				e.preventDefault(); e.stopImmediatePropagation(); this.select((this.selected - 1 + n) % n); break;
 			case 'Enter':
 			case 'Tab':
 				if (this.selected >= 0) { e.preventDefault(); e.stopImmediatePropagation(); this.choose(this.selected); } else this.close();
