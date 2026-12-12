@@ -2923,31 +2923,25 @@ export async function runShots(app: App): Promise<void> {
 	await shot('01-main-crisp-light');
 	await app.setConfig('theme', 'dark');
 	await shot('01-main-crisp-dark');
-	// An AGLC4 problem's explanation, in dark mode: pointing at the first underlined citation, in the essay's practice part.
-	const essayEditor = workspace.getActiveViewOfType(MarkdownView)?.editor;
-	const practice = essayEditor?.getValue().indexOf('## Practice: Citations to Fix') ?? -1;
-	const essayScroller = essayEditor?.cm.scrollDOM;
-	const wasTop = essayScroller?.scrollTop ?? 0;
-	if (essayEditor && essayScroller && practice >= 0) essayScroller.scrollTop = essayEditor.cm.lineBlockAt(practice).top + 200;
-	await until(() => !!document.querySelector('.markdown-source-view .aglc-issue'), 3000);
-	const issue = document.querySelector<HTMLElement>('.markdown-source-view .aglc-issue.aglc-error') ?? document.querySelector<HTMLElement>('.markdown-source-view .aglc-issue');
+	// An AGLC4 problem's explanation, in dark mode: a short note with one mistaken citation, at its top, in a tab of
+	// its own (closed and deleted afterwards, so the screens that follow are as they were).
+	const before = workspace.activeLeaf;
+	const tipNote = await app.vault.create('Citation to fix.md', '# Citation to fix\n\nNative title can exist in the sea.[^1]\n\n[^1]: Commonwealth v Yarmirr [2001] 208 CLR 1.\n');
+	const tipLeaf = workspace.getLeaf('tab');
+	await tipLeaf.openFile(tipNote);
+	await until(() => !!tipLeaf.view.containerEl.querySelector('.aglc-issue'), 5000);
+	const issue = tipLeaf.view.containerEl.querySelector<HTMLElement>('.aglc-issue.aglc-error') ?? tipLeaf.view.containerEl.querySelector<HTMLElement>('.aglc-issue');
 	if (issue) {
-		// Only the editor scrolls (the browser's own scrollIntoView can move the panes around it too).
-		if (essayScroller) { const box = essayScroller.getBoundingClientRect(); essayScroller.scrollTop += issue.getBoundingClientRect().top - box.top - box.height / 2; }
-		await sleep(150);
 		const r = issue.getBoundingClientRect();
-		const at = { clientX: r.left + Math.min(8, r.width / 2), clientY: r.top + r.height / 2, bubbles: true };
-		issue.dispatchEvent(new MouseEvent('mousemove', at));
-		await until(() => !!document.querySelector('.aglc-tooltip'), 2000);
-		await shot('01-aglc-tooltip-dark');
-		issue.dispatchEvent(new MouseEvent('mouseleave', at));
-		document.querySelector<HTMLElement>('.cm-editor')?.dispatchEvent(new MouseEvent('mousemove', { clientX: 0, clientY: 0, bubbles: true }));
-		await until(() => !document.querySelector('.aglc-tooltip'), 1500);
+		issue.dispatchEvent(new MouseEvent('mousemove', { clientX: r.left + Math.min(8, r.width / 2), clientY: r.top + r.height / 2, bubbles: true }));
+		await until(() => !!document.querySelector('.aglc-tooltip'), 3000);
 	}
-	// Back where it was, for the screens that follow (the editor can re-measure and move it, so until it stays).
-	if (essayScroller) {
-		await until(async () => { essayScroller.scrollTop = wasTop; await sleep(120); return Math.abs(essayScroller.scrollTop - wasTop) < 1; }, 3000);
-	}
+	await shot('01-aglc-tooltip-dark');
+	tipLeaf.detach();
+	await sleep(80);
+	if (before) workspace.setActiveLeaf(before, { focus: true });
+	await app.vault.delete(tipNote);
+	await until(() => !document.querySelector('.aglc-tooltip'), 1500);
 	for (const p of ['doom-one', 'dracula', 'tokyo-night', 'gruvbox', 'retro-terminal', 'cyberpunk']) {
 		await app.setConfig('darkPalette', p.replace(/^doom-/, ''));
 		await shot(`02-palette-${p}`);
