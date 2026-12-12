@@ -50,8 +50,11 @@ type, and a value's field lists the values that property has elsewhere (or open 
 a name no note uses yet then asks its kind (**← →** and **Enter**, with a guess from the name chosen first);
 so does **+ Add property**, under the title of a note that has none yet and under the table of one that has some. From
 the keyboard, **↑** on the note's first line reaches that button; **Enter** presses it, **↓** or **Esc** returns to the
-text. **Enter** in a value saves it and moves to **+ Add property**, so **Enter** again adds another and **↓** goes on to
-the text. **↑** and **↓** move between the rows, and from the first row up to the title.
+text. Move through the properties with **↑ ↓** (from the first, **↑** goes to the title; from the last, **↓** to
+**+ Add property**) and **← →** between a name and its value. **Enter** edits the one you're on and **Enter** again
+saves it, leaving you free to move on (**Esc** puts it back as it was); on a checkbox, **Enter** ticks it. While you
+edit, **↑ ↓** step a number or go through the suggestions. After you add a property, **Enter** in its value goes on to
+**+ Add property**, so **Enter** again adds another.
 **Edit as YAML** shows them as written. A note opens with the cursor below its properties, or under its first heading
 when one comes straight after them.
 

@@ -155,10 +155,12 @@ function apply(view: EditorView, edit: PropertyEdit): boolean {
 // The table
 
 /**
- * The field to focus once the table is drawn again after a change (each change redraws it): a property's name
- * or value, a new row, or the header's + button.
+ * Where the focus goes once the table is drawn again after a change (each change redraws it): a property's name or
+ * value, to edit it (its field) or to move on from it (its cell, with `nav`), a new row, or "+ Add property".
  */
-let pendingFocus: { key: string; part: 'key' | 'value' } | { part: 'add' } | { part: 'plus' } | null = null;
+let pendingFocus: { key: string; part: 'key' | 'value'; nav?: boolean } | { part: 'add' } | { part: 'plus' } | null = null;
+/** The property added last, until its value is first left: Enter in that value goes on to "+ Add property". */
+let justAdded: string | null = null;
 /** Whether the properties card is currently collapsed in a given editor view. */
 const collapsedViews = new WeakMap<EditorView, boolean>();
 
@@ -240,8 +242,9 @@ class PropertiesWidget extends WidgetType {
 				if (focus.part === 'add') { this.newRow(view, rows); return; }
 				if (focus.part === 'plus') { add.focus(); return; }
 				const row = [...rows.querySelectorAll<HTMLElement>('.metadata-property')].find((r) => r.dataset.key === focus.key);
-				const field = focus.part === 'key' ? row?.querySelector<HTMLElement>('.metadata-property-key input') : row?.querySelector<HTMLElement>('.metadata-property-value input');
-				field?.focus();
+				const cell = row?.querySelector<HTMLElement>(focus.part === 'key' ? '.metadata-property-key' : '.metadata-property-value');
+				if (focus.nav) cell?.focus();
+				else cell?.querySelector<HTMLElement>('input')?.focus();
 			});
 		}
 		return box;
@@ -256,7 +259,7 @@ class PropertiesWidget extends WidgetType {
 		const type = chosen && (empty || JSON.stringify(convertValue(value, chosen)) === JSON.stringify(value)) ? chosen
 			: empty ? this.source?.keys().find((k) => k.key === key)?.type ?? 'text' : propertyType(value);
 		row.dataset.type = type;
-		const keyCell = row.createDiv({ cls: 'metadata-property-key' });
+		const keyCell = row.createDiv({ cls: 'metadata-property-key', attr: { tabindex: '-1' } });
 		const kind = PROPERTY_TYPES.find((t) => t.type === type)!;
 		const typeBtn = keyCell.createEl('button', {
 			cls: 'metadata-property-type clickable-icon',
@@ -286,7 +289,12 @@ class PropertiesWidget extends WidgetType {
 			menu.showAtPosition({ x: r.left, y: r.bottom + 2 });
 		});
 		const keyInput = keyCell.createEl('input', { type: 'text', cls: 'metadata-property-key-input', value: key, attr: { 'aria-label': 'Property name', spellcheck: 'false', title: key } });
-		this.suggestKeys(keyInput, () => commitKey());
+		// Enter (or a name chosen from the suggestions) renames it and goes back to moving, on the name.
+		const accept = () => {
+			const to = keyInput.value.trim();
+			settle(keyCell, () => commitKey(), to && to !== key ? { key: to, part: 'key', nav: true } : undefined);
+		};
+		this.suggestKeys(keyInput, accept);
 		const commitKey = () => {
 			const to = keyInput.value.trim();
 			if (!to || to === key) { keyInput.value = key; return; }
@@ -296,12 +304,13 @@ class PropertiesWidget extends WidgetType {
 		};
 		keyInput.addEventListener('change', commitKey);
 		keyInput.addEventListener('keydown', (e) => {
-			if (e.key === 'Enter') { e.preventDefault(); commitKey(); if (keyInput.value === key) focusValue(row); }
-			else if (e.key === 'Escape') { keyInput.value = key; keyInput.blur(); view.focus(); }
+			if (e.key === 'Enter') { e.preventDefault(); accept(); }
+			else if (e.key === 'Escape') { e.preventDefault(); keyInput.value = key; keyInput.removeClass('is-invalid'); keyCell.focus(); }
 		});
-		const cell = row.createDiv({ cls: `metadata-property-value mod-${type}` });
+		const cell = row.createDiv({ cls: `metadata-property-value mod-${type}`, attr: { tabindex: '-1' } });
 		this.valueField(view, cell, key, value, type);
-		upFromRow(row);
+		cellKeys(view, keyCell, 'key');
+		cellKeys(view, cell, 'value');
 	}
 
 	/** The field for a value, by its kind. Each commits when it is left or Enter is pressed. */
@@ -311,23 +320,31 @@ class PropertiesWidget extends WidgetType {
 			if (refocus) pendingFocus ??= { key, part: 'value' };
 			apply(view, { op: 'set', key, value: v });
 		};
-		const leave = (input: HTMLInputElement, e: KeyboardEvent, commit: () => void) => {
-			if (e.key === 'Enter') { e.preventDefault(); toAdd(cell, commit); }
-			else if (e.key === 'Escape') { e.preventDefault(); input.blur(); view.focus(); }
+		// Enter saves and goes back to moving (on to "+ Add property" from a property just added); Esc puts the value back.
+		const done = (commit: () => void) => {
+			if (justAdded === key) { justAdded = null; toAdd(cell, commit); }
+			else settle(cell, commit, { key, part: 'value', nav: true });
+		};
+		const leave = (input: HTMLInputElement, e: KeyboardEvent, commit: () => void, was: string) => {
+			if (e.key === 'Enter') { e.preventDefault(); done(commit); }
+			else if (e.key === 'Escape') { e.preventDefault(); input.value = was; if (justAdded === key) justAdded = null; cell.focus(); }
 		};
 		switch (type) {
 			case 'checkbox': {
 				const box = cell.createEl('input', { type: 'checkbox', attr: { 'aria-label': key } });
 				box.checked = value === true;
 				box.addEventListener('change', () => set(box.checked));
-				box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); toAdd(cell, () => {}); } });
+				box.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter') { e.preventDefault(); done(() => {}); }
+					else if (e.key === 'Escape') { e.preventDefault(); cell.focus(); }
+				});
 				return;
 			}
 			case 'number': {
 				const input = cell.createEl('input', { type: 'number', value: String(value ?? ''), attr: { 'aria-label': key } });
 				const commit = () => { const n = input.value.trim() === '' ? null : Number(input.value); if (n === null || Number.isFinite(n)) set(n); };
 				input.addEventListener('change', commit);
-				input.addEventListener('keydown', (e) => leave(input, e, commit));
+				input.addEventListener('keydown', (e) => leave(input, e, commit, String(value ?? '')));
 				return;
 			}
 			case 'date': {
@@ -335,7 +352,8 @@ class PropertiesWidget extends WidgetType {
 				if (value !== null && value !== undefined && value !== '') cell.createSpan({ cls: 'metadata-date-text', text: formatPropertyDate(value) });
 				const input = cell.createEl('input', { type: 'date', value: value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''), attr: { 'aria-label': key } });
 				input.addEventListener('change', () => set(input.value || null));
-				input.addEventListener('keydown', (e) => leave(input, e, () => set(input.value || null)));
+				const was = input.value;
+				input.addEventListener('keydown', (e) => leave(input, e, () => { if (input.value !== was) set(input.value || null); }, was));
 				return;
 			}
 			case 'list': {
@@ -355,11 +373,11 @@ class PropertiesWidget extends WidgetType {
 				const suggest = new InputSuggest(input, { source: () => (this.source?.values(key) ?? []).filter((v) => !items.includes(v)), onChoose: addItem, cls: 'mod-property-suggest', anchor: cell });
 				this.dropdown(cell, suggest, () => (this.source?.values(key) ?? []).some((v) => !items.includes(v)));
 				input.addEventListener('keydown', (e) => {
-					// Enter adds what is typed; with nothing typed, it moves on to the + below.
-					if (e.key === 'Enter' && !input.value.trim()) { e.preventDefault(); toAdd(cell, () => {}); }
+					// Enter adds what is typed and stays, for the next; with nothing typed, it is done.
+					if (e.key === 'Enter' && !input.value.trim()) { e.preventDefault(); done(() => {}); }
 					else if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addItem(); }
 					else if (e.key === 'Backspace' && input.value === '' && items.length) set(items.slice(0, -1), true);
-					else if (e.key === 'Escape') { input.blur(); view.focus(); }
+					else if (e.key === 'Escape') { e.preventDefault(); input.value = ''; if (justAdded === key) justAdded = null; cell.focus(); }
 				});
 				input.addEventListener('blur', () => { if (input.value.trim()) addItem(); });
 				return;
@@ -369,10 +387,10 @@ class PropertiesWidget extends WidgetType {
 				const input = cell.createEl('input', { type: 'text', value: text, attr: { 'aria-label': key } });
 				if (typeof value === 'object' && value !== null) { input.readOnly = true; input.title = 'Edit as YAML to change this value'; return; }
 				const commit = () => { if (input.value !== text) set(input.value === '' ? null : input.value); };
-				const suggest = new InputSuggest(input, { source: () => this.source?.values(key) ?? [], onChoose: commit, cls: 'mod-property-suggest', anchor: cell });
+				const suggest = new InputSuggest(input, { source: () => this.source?.values(key) ?? [], onChoose: () => done(commit), cls: 'mod-property-suggest', anchor: cell });
 				this.dropdown(cell, suggest, () => (this.source?.values(key) ?? []).some((v) => v !== text));
 				input.addEventListener('change', commit);
-				input.addEventListener('keydown', (e) => leave(input, e, commit));
+				input.addEventListener('keydown', (e) => leave(input, e, commit, text));
 			}
 		}
 	}
@@ -419,7 +437,8 @@ class PropertiesWidget extends WidgetType {
 		const add = (key: string, type: PropertyType) => {
 			done = true;
 			pendingFocus = { key, part: 'value' };
-			if (!apply(view, { op: 'set', key, value: emptyValue(type) })) { pendingFocus = null; row.remove(); }
+			justAdded = key;
+			if (!apply(view, { op: 'set', key, value: emptyValue(type) })) { pendingFocus = null; justAdded = null; row.remove(); }
 		};
 		const chooseKind = (key: string) => {
 			choosing = true;
@@ -496,19 +515,72 @@ class PropertiesWidget extends WidgetType {
 	}
 }
 
-function focusValue(row: HTMLElement) {
-	row.querySelector<HTMLElement>('.metadata-property-value input')?.focus();
-}
-
-/** The first field of the table: the first property's value. */
+/** The first property's value, to move on from (not to edit). */
 function firstField(rows: HTMLElement): HTMLElement | null {
-	return rows.querySelector<HTMLElement>('.metadata-property[data-key] .metadata-property-value input');
+	return rows.querySelector<HTMLElement>('.metadata-property[data-key] .metadata-property-value');
 }
 
-/** The last property's value (or its name, when the value can't take focus). */
+/** The last property's value, to move on from. */
 function lastField(rows: HTMLElement): HTMLElement | null {
-	const last = [...rows.querySelectorAll<HTMLElement>('.metadata-property[data-key]')].pop();
-	return last?.querySelector<HTMLElement>('.metadata-property-value input') ?? last?.querySelector<HTMLElement>('.metadata-property-key input') ?? null;
+	return [...rows.querySelectorAll<HTMLElement>('.metadata-property[data-key]')].pop()?.querySelector<HTMLElement>('.metadata-property-value') ?? null;
+}
+
+/**
+ * Save a field (which draws the table again when it changed) and put the focus where `want` says, in the table as
+ * drawn again, or on `cell` itself when nothing changed.
+ */
+function settle(cell: HTMLElement, commit: () => void, want?: { key: string; part: 'key' | 'value'; nav: true }): void {
+	const target = want ?? { key: '', part: 'value', nav: true } as const;
+	pendingFocus = target;
+	commit();
+	if (pendingFocus !== target) return;
+	pendingFocus = null;
+	cell.focus();
+}
+
+/**
+ * Keys on a property's name or value while moving (the cell has the focus, not its field): ↑ ↓ the same cell in the
+ * row above or below, past the first row to the title and past the last to "+ Add property"; ← → between the name
+ * and the value; Enter edits it (a checkbox is ticked or cleared); Esc goes back to the text.
+ */
+function cellKeys(view: EditorView, cell: HTMLElement, part: 'key' | 'value'): void {
+	cell.addEventListener('keydown', (e) => {
+		if (e.target !== cell || e.altKey || e.ctrlKey || e.metaKey) return;
+		const row = cell.closest<HTMLElement>('.metadata-property')!;
+		const box = row.closest<HTMLElement>('.cm-properties');
+		const sel = part === 'key' ? '.metadata-property-key' : '.metadata-property-value';
+		switch (e.key) {
+			case 'ArrowUp':
+			case 'ArrowDown': {
+				e.preventDefault();
+				const up = e.key === 'ArrowUp';
+				const sibling = (up ? row.previousElementSibling : row.nextElementSibling) as HTMLElement | null;
+				if (sibling?.dataset.key) sibling.querySelector<HTMLElement>(sel)?.focus();
+				else if (up) toTitle(view);
+				else box?.querySelector<HTMLElement>('.metadata-add-button')?.focus();
+				return;
+			}
+			case 'ArrowLeft':
+			case 'ArrowRight':
+				e.preventDefault();
+				row.querySelector<HTMLElement>(e.key === 'ArrowLeft' ? '.metadata-property-key' : '.metadata-property-value')?.focus();
+				return;
+			case 'Enter':
+			case 'F2': {
+				e.preventDefault();
+				const field = cell.querySelector<HTMLInputElement>('input');
+				if (!field || field.readOnly) return;
+				if (field.type === 'checkbox') { settle(cell, () => field.click(), { key: row.dataset.key!, part, nav: true }); return; }
+				field.focus();
+				if (field.type === 'text') field.setSelectionRange(field.value.length, field.value.length);
+				return;
+			}
+			case 'Escape':
+				e.preventDefault();
+				toBody(view);
+				return;
+		}
+	});
 }
 
 /**
@@ -531,42 +603,6 @@ function toTitle(view: EditorView): boolean {
 	title.focus();
 	title.setSelectionRange(title.value.length, title.value.length);
 	return true;
-}
-
-/**
- * ↑ and ↓ in a property's row: the same field (name or value) in the row above or below; ↑ from the first row goes to
- * the title, and ↓ from the last to the "+ Add property" under the table. A number or date keeps ↑ ↓ for stepping its
- * value, and an open suggestion list keeps them for its choices.
- */
-function upFromRow(row: HTMLElement): void {
-	row.addEventListener('keydown', (e) => {
-		if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-		const target = e.target as HTMLElement;
-		if (target instanceof HTMLInputElement && (target.type === 'number' || target.type === 'date')) return;
-		const box = row.closest<HTMLElement>('.cm-properties');
-		const up = e.key === 'ArrowUp';
-		const sibling = (up ? row.previousElementSibling : row.nextElementSibling) as HTMLElement | null;
-		const part = target.closest('.metadata-property-value') ? 'value' : 'key';
-		let next: HTMLElement | null | undefined;
-		let want: typeof pendingFocus;
-		if (sibling?.dataset.key) {
-			next = part === 'key' ? sibling.querySelector<HTMLElement>('.metadata-property-key input') : sibling.querySelector<HTMLElement>('.metadata-property-value input');
-			want = { key: sibling.dataset.key, part };
-		} else if (up) {
-			next = box?.closest('.cm-editor')?.querySelector<HTMLElement>('textarea.inline-title');
-			want = null;
-		} else {
-			next = box?.querySelector<HTMLElement>('.metadata-add-button');
-			want = { part: 'plus' };
-		}
-		if (!next) return;
-		e.preventDefault();
-		// Leaving a changed field commits it, which draws the table again: the new table focuses the same place.
-		if (want) pendingFocus = want;
-		next.focus();
-		if (next instanceof HTMLTextAreaElement) next.setSelectionRange(next.value.length, next.value.length);
-		if (want && pendingFocus === want) pendingFocus = null;
-	});
 }
 
 function isEditingFrontmatter(state: EditorState, range: { from: number; to: number }): boolean {

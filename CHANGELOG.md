@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Move through properties with the arrow keys, and Enter to edit.** **↑ ↓** go from property to property (to the title above the first, to **+ Add property** below the last) and **← →** between a name and its value, without editing. **Enter** edits the one you're on; **Enter** again saves it and you can carry on moving (**Esc** puts it back). While editing, **↑ ↓** step a number or go through the suggestions. A new property's **Enter** still goes on to **+ Add property**, for adding several.
+
 ## v1.11.4
 
 - **↑ moves up through properties again.** Reaching a property's name or value opens the names or values used in other notes, and that list took ↑ for itself, so ↑ stayed in the field. Until you type or choose with ↓, ↑ now closes the list and moves up a row (or to the title from the first).

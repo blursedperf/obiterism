@@ -1031,56 +1031,88 @@ export async function runSmoke(app: App): Promise<void> {
 		await sleep(30);
 		if (!(document.activeElement as HTMLElement | null)?.matches('.cm-properties .metadata-add-button')) problems.push(`↑ below the properties went to ${(document.activeElement as HTMLElement | null)?.className} (line ${view.editor.getCursor().line}, doc ${JSON.stringify(view.editor.getValue())}, + ${!!view.contentEl.querySelector('.cm-properties .metadata-add-button')})`);
 		if (add()) problems.push('the Add property button shows in a note that has properties');
-		// Inside the table, ↑ goes up a row, and from the first row to the title, even when the field left was changed.
+		// Moving through the table: ↑ ↓ go from name to name or value to value, past the first to the title and past the
+		// last to "+ Add property"; ← → between name and value. Enter edits, Enter again saves and goes back to moving.
 		view.editor.setValue('---\ncourse: Torts\nweek: one\n---\nBody\n');
 		view.editor.setCursor({ line: 4, ch: 1 });
-		const valueOf = (k: string) => view.contentEl.querySelector<HTMLInputElement>(`.cm-properties .metadata-property[data-key="${k}"] .metadata-property-value input`);
+		const at = () => document.activeElement as HTMLElement | null;
+		const where = () => `${at()?.className} ${at()?.closest<HTMLElement>('.metadata-property')?.dataset.key ?? ''}`;
+		const cellOf = (k: string, part: 'key' | 'value') => view.contentEl.querySelector<HTMLElement>(`.cm-properties .metadata-property[data-key="${k}"] .metadata-property-${part}`);
+		const valueOf = (k: string) => cellOf(k, 'value')?.querySelector<HTMLInputElement>('input') ?? null;
+		const plus = () => view.contentEl.querySelector<HTMLElement>('.cm-properties .metadata-add-row .metadata-add-button');
+		const press = async (k: string) => { key(at()!, k); await sleep(60); };
 		await until(() => !!valueOf('week'), 2000);
-		valueOf('week')!.focus();
-		valueOf('week')!.select();
-		document.execCommand('insertText', false, 'two');
-		key(document.activeElement!, 'ArrowUp');
-		await sleep(60);
-		if (document.activeElement !== valueOf('course')) problems.push(`↑ from the second property went to ${(document.activeElement as HTMLElement | null)?.className}`);
-		if (!view.editor.getValue().includes('week: two')) problems.push(`leaving a changed value with ↑ did not save it: ${JSON.stringify(view.editor.getValue())}`);
-		key(document.activeElement!, 'ArrowUp');
-		await sleep(60);
-		if (!(document.activeElement as HTMLElement | null)?.matches('textarea.inline-title')) problems.push(`↑ from the first property went to ${(document.activeElement as HTMLElement | null)?.className}`);
-		// A field whose list of suggestions opened when it was reached: ↑ still moves up, by values and by names.
 		// (The offscreen window has no focus, so focus() fires no focus event: it is sent here, as a click would.)
 		const reach = (el: HTMLElement) => { el.focus(); el.dispatchEvent(new FocusEvent('focus')); };
+		cm.focus();
+		await press('ArrowUp');
+		if (at() !== plus()) problems.push(`↑ from the text went to ${where()}`);
+		await press('ArrowUp');
+		if (at() !== cellOf('week', 'value')) problems.push(`↑ from the + went to ${where()}, not the last value`);
+		await press('ArrowUp');
+		if (at() !== cellOf('course', 'value')) problems.push(`↑ from a value went to ${where()}`);
+		await press('ArrowUp');
+		if (!at()?.matches('textarea.inline-title')) problems.push(`↑ from the first property went to ${where()}`);
+		await press('ArrowDown');
+		if (at() !== cellOf('course', 'value')) problems.push(`↓ from the title went to ${where()}`);
+		await press('ArrowLeft');
+		if (at() !== cellOf('course', 'key')) problems.push(`← from a value went to ${where()}`);
+		await press('ArrowDown');
+		if (at() !== cellOf('week', 'key')) problems.push(`↓ from a name went to ${where()}`);
+		await press('ArrowRight');
+		if (at() !== cellOf('week', 'value')) problems.push(`→ from a name went to ${where()}`);
+		// Enter edits; in the field ↑ ↓ belong to it (here, its suggestions, from another note); Enter saves and goes back to moving.
+		await press('Enter');
+		if (at() !== valueOf('week')) problems.push(`Enter on a value went to ${where()}, not its field`);
 		reach(valueOf('week')!);
-		await sleep(60);
-		if (!document.querySelector('.mod-property-suggest')) problems.push('no suggestions opened on reaching a value used elsewhere (the check below needs them)');
-		key(document.activeElement!, 'ArrowUp');
-		await sleep(60);
-		if (document.activeElement !== valueOf('course')) problems.push(`↑ from a value with its suggestions open went to ${(document.activeElement as HTMLElement | null)?.className}`);
-		const nameOf = (k: string) => view.contentEl.querySelector<HTMLInputElement>(`.cm-properties .metadata-property[data-key="${k}"] .metadata-property-key input`);
-		reach(nameOf('week')!);
-		await sleep(60);
-		if (!document.querySelector('.mod-property-suggest')) problems.push('no suggestions opened on reaching a name');
-		key(document.activeElement!, 'ArrowUp');
-		await sleep(60);
-		if (document.activeElement !== nameOf('course')) problems.push(`↑ from a name with its suggestions open went to ${(document.activeElement as HTMLElement | null)?.className}`);
-		// Enter in a value saves it and goes to the "+ Add property" under the table; pressing it opens a new row, and ↓ from it goes to the text.
-		valueOf('week')!.focus();
 		valueOf('week')!.select();
-		document.execCommand('insertText', false, 'three');
-		key(document.activeElement!, 'Enter');
-		await sleep(80);
-		const plus = () => view.contentEl.querySelector<HTMLElement>('.cm-properties .metadata-add-row .metadata-add-button');
-		if (!view.editor.getValue().includes('week: three')) problems.push(`Enter in a value did not save it: ${JSON.stringify(view.editor.getValue())}`);
-		if (document.activeElement !== plus()) problems.push(`Enter in a value went to ${(document.activeElement as HTMLElement | null)?.className}, not the + under the table`);
-		key(document.activeElement!, 'ArrowUp');
-		await sleep(30);
-		if (document.activeElement !== valueOf('week')) problems.push(`↑ from the + went to ${(document.activeElement as HTMLElement | null)?.className}, not the last property`);
+		document.execCommand('insertText', false, 'two');
+		await press('ArrowUp');
+		if (at() !== valueOf('week')) problems.push(`↑ while editing left the field for ${where()}`);
+		await press('Enter');
+		if (!view.editor.getValue().includes('week: two')) problems.push(`Enter did not save the value: ${JSON.stringify(view.editor.getValue())}`);
+		if (at() !== cellOf('week', 'value')) problems.push(`Enter in a value went to ${where()}, not back to moving on it`);
+		await press('ArrowUp');
+		if (at() !== cellOf('course', 'value')) problems.push(`↑ after saving went to ${where()}`);
+		// Esc while editing puts the value back; Esc while moving goes to the text.
+		await press('Enter');
+		valueOf('course')!.select();
+		document.execCommand('insertText', false, 'Equity');
+		await press('Escape');
+		if (at() !== cellOf('course', 'value') || valueOf('course')!.value !== 'Torts') problems.push(`Esc while editing: at ${where()}, value ${valueOf('course')!.value}`);
+		// A name: Enter edits it, Enter renames and goes back to moving on it.
+		await press('ArrowLeft');
+		await press('Enter');
+		if (at() !== cellOf('course', 'key')?.querySelector('input')) problems.push(`Enter on a name went to ${where()}`);
+		at()!.dispatchEvent(new FocusEvent('focus'));
+		(at() as HTMLInputElement).select();
+		document.execCommand('insertText', false, 'unit');
+		await press('Enter');
+		await sleep(60);
+		if (!view.editor.getValue().includes('unit: Torts')) problems.push(`Enter did not rename: ${JSON.stringify(view.editor.getValue())}`);
+		if (at() !== cellOf('unit', 'key')) problems.push(`renaming went to ${where()}, not back to moving on the name`);
+		await press('Escape');
+		if (at() !== cm.contentDOM) problems.push(`Esc while moving went to ${where()}, not the text`);
+		// "+ Add property": a new property's name, then its value; Enter there goes on to the + for another.
 		plus()?.focus();
-		key(document.activeElement!, 'ArrowDown');
-		await sleep(30);
-		if (document.activeElement !== cm.contentDOM || view.editor.getCursor().line !== 4) problems.push(`↓ from the + did not reach the text's first line (line ${view.editor.getCursor().line})`);
+		await press('ArrowDown');
+		if (at() !== cm.contentDOM || view.editor.getCursor().line !== 4) problems.push(`↓ from the + did not reach the text's first line (line ${view.editor.getCursor().line})`);
 		plus()?.click();
 		await sleep(80);
-		if (!(document.activeElement as HTMLElement | null)?.matches('.cm-properties .metadata-property.is-new input')) problems.push('pressing the + did not open a new property row');
+		if (!at()?.matches('.cm-properties .metadata-property.is-new input')) problems.push('pressing the + did not open a new property row');
+		else {
+			document.execCommand('insertText', false, 'reading');
+			await press('Enter');
+			await sleep(80);
+			if (at() !== valueOf('reading')) problems.push(`naming a new property went to ${where()}, not its value`);
+			else {
+				document.execCommand('insertText', false, 'Ch 4');
+				await press('Enter');
+				await sleep(60);
+				if (!view.editor.getValue().includes('reading: Ch 4')) problems.push(`a new property's value was not saved: ${JSON.stringify(view.editor.getValue())}`);
+				if (at() !== plus()) problems.push(`Enter in a new property's value went to ${where()}, not the +`);
+			}
+		}
 		leaf.detach();
 		await sleep(80);
 		await vault.delete(note);

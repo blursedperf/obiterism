@@ -24,7 +24,8 @@ The rows above are this note's **properties**, one of each kind:
 
 - The icon before a name is its kind: click it to choose another. The choice holds for that name in every note, and is kept in `.fen/types.json`.
 - **⌘;** or **+ Add property** (under the table) adds one. A name no note uses yet asks its kind, with a guess from its name.
-- **Enter** in a value saves it and moves to **+ Add property**: **Enter** again adds another, **↓** goes on to the text.
+- **↑ ↓** move through the properties and **← →** between a name and its value. **Enter** edits, **Enter** again saves and lets you move on; **Esc** puts it back.
+- After adding a property, **Enter** in its value moves to **+ Add property**: **Enter** again adds another, **↓** goes on to the text.
 - Names and values from other notes are suggested as you type: try `subject`, whose values include History.
 - **Edit as YAML** (the button beside them) shows them as they are written in the file.
 - From the keyboard: ↑ on the first line of the note reaches the properties, and Esc returns to the text.
