@@ -2926,11 +2926,14 @@ export async function runShots(app: App): Promise<void> {
 	// An AGLC4 problem's explanation, in dark mode: pointing at the first underlined citation, in the essay's practice part.
 	const essayEditor = workspace.getActiveViewOfType(MarkdownView)?.editor;
 	const practice = essayEditor?.getValue().indexOf('## Practice: Citations to Fix') ?? -1;
-	if (essayEditor && practice >= 0) essayEditor.cm.scrollDOM.scrollTop = essayEditor.cm.lineBlockAt(practice).top + 200;
+	const essayScroller = essayEditor?.cm.scrollDOM;
+	const wasTop = essayScroller?.scrollTop ?? 0;
+	if (essayEditor && essayScroller && practice >= 0) essayScroller.scrollTop = essayEditor.cm.lineBlockAt(practice).top + 200;
 	await until(() => !!document.querySelector('.markdown-source-view .aglc-issue'), 3000);
 	const issue = document.querySelector<HTMLElement>('.markdown-source-view .aglc-issue.aglc-error') ?? document.querySelector<HTMLElement>('.markdown-source-view .aglc-issue');
 	if (issue) {
-		issue.scrollIntoView({ block: 'center' });
+		// Only the editor scrolls (the browser's own scrollIntoView can move the panes around it too).
+		if (essayScroller) { const box = essayScroller.getBoundingClientRect(); essayScroller.scrollTop += issue.getBoundingClientRect().top - box.top - box.height / 2; }
 		await sleep(150);
 		const r = issue.getBoundingClientRect();
 		const at = { clientX: r.left + Math.min(8, r.width / 2), clientY: r.top + r.height / 2, bubbles: true };
@@ -2940,7 +2943,10 @@ export async function runShots(app: App): Promise<void> {
 		issue.dispatchEvent(new MouseEvent('mouseleave', at));
 		document.querySelector<HTMLElement>('.cm-editor')?.dispatchEvent(new MouseEvent('mousemove', { clientX: 0, clientY: 0, bubbles: true }));
 		await until(() => !document.querySelector('.aglc-tooltip'), 1500);
-		workspace.getActiveViewOfType(MarkdownView)?.editor.scrollTo(0, 0);
+	}
+	// Back where it was, for the screens that follow (the editor can re-measure and move it, so until it stays).
+	if (essayScroller) {
+		await until(async () => { essayScroller.scrollTop = wasTop; await sleep(120); return Math.abs(essayScroller.scrollTop - wasTop) < 1; }, 3000);
 	}
 	for (const p of ['doom-one', 'dracula', 'tokyo-night', 'gruvbox', 'retro-terminal', 'cyberpunk']) {
 		await app.setConfig('darkPalette', p.replace(/^doom-/, ''));
