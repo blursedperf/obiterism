@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.11.4
 
 - **↑ moves up through properties again.** Reaching a property's name or value opens the names or values used in other notes, and that list took ↑ for itself, so ↑ stayed in the field. Until you type or choose with ↓, ↑ now closes the list and moves up a row (or to the title from the first).
 
