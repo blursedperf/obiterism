@@ -1052,9 +1052,21 @@ export async function runSmoke(app: App): Promise<void> {
 		await press('ArrowUp');
 		if (at() !== cellOf('course', 'value')) problems.push(`↑ from a value went to ${where()}`);
 		await press('ArrowUp');
-		if (!at()?.matches('textarea.inline-title')) problems.push(`↑ from the first property went to ${where()}`);
+		const head = () => view.contentEl.querySelector<HTMLElement>('.cm-properties .metadata-toggle');
+		if (at() !== head()) problems.push(`↑ from the first property went to ${where()}, not the Properties heading`);
+		// The heading folds them (Enter, as a button), and ↑ from it goes to the title.
+		head()?.click();
+		await sleep(60);
+		if (!view.contentEl.querySelector('.cm-properties.is-collapsed')) problems.push('the heading reached with ↑ did not fold the properties');
+		head()?.click();
+		await sleep(60);
+		head()?.focus();
+		await press('ArrowUp');
+		if (!at()?.matches('textarea.inline-title')) problems.push(`↑ from the Properties heading went to ${where()}`);
 		await press('ArrowDown');
-		if (at() !== cellOf('course', 'value')) problems.push(`↓ from the title went to ${where()}`);
+		if (at() !== head()) problems.push(`↓ from the title went to ${where()}, not the Properties heading`);
+		await press('ArrowDown');
+		if (at() !== cellOf('course', 'value')) problems.push(`↓ from the Properties heading went to ${where()}`);
 		await press('ArrowLeft');
 		if (at() !== cellOf('course', 'key')) problems.push(`← from a value went to ${where()}`);
 		await press('ArrowDown');
@@ -1112,6 +1124,27 @@ export async function runSmoke(app: App): Promise<void> {
 				if (!view.editor.getValue().includes('reading: Ch 4')) problems.push(`a new property's value was not saved: ${JSON.stringify(view.editor.getValue())}`);
 				if (at() !== plus()) problems.push(`Enter in a new property's value went to ${where()}, not the +`);
 			}
+		}
+		// A date and a number edited from the keyboard: each key that changes them must not save (and redraw the
+		// table, taking the field away) before Enter.
+		view.editor.setValue('---\ndue: 2026-12-01\nweight: 3\n---\nBody\n');
+		view.editor.setCursor({ line: 4, ch: 1 });
+		await until(() => !!valueOf('weight'), 2000);
+		for (const [k, typed, saved] of [['due', '2026-12-05', 'due: 2026-12-05'], ['weight', '4', 'weight: 4']] as const) {
+			cellOf(k, 'value')!.focus();
+			await press('Enter');
+			const field = valueOf(k);
+			if (!field || at() !== field) { problems.push(`Enter on the ${k} value went to ${where()}`); continue; }
+			key(field, k === 'due' ? '5' : 'ArrowUp');
+			field.value = typed;
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+			field.dispatchEvent(new Event('change', { bubbles: true }));
+			await sleep(80);
+			if (!field.isConnected || at() !== field) problems.push(`a key in the ${k} field saved it and took the field away (at ${where()})`);
+			await press('Enter');
+			await sleep(60);
+			if (!view.editor.getValue().includes(saved)) problems.push(`Enter did not save the ${k}: ${JSON.stringify(view.editor.getValue())}`);
+			if (at() !== cellOf(k, 'value')) problems.push(`Enter in the ${k} field went to ${where()}, not back to moving on it`);
 		}
 		leaf.detach();
 		await sleep(80);

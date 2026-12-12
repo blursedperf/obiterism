@@ -342,18 +342,20 @@ class PropertiesWidget extends WidgetType {
 			}
 			case 'number': {
 				const input = cell.createEl('input', { type: 'number', value: String(value ?? ''), attr: { 'aria-label': key } });
-				const commit = () => { const n = input.value.trim() === '' ? null : Number(input.value); if (n === null || Number.isFinite(n)) set(n); };
-				input.addEventListener('change', commit);
-				input.addEventListener('keydown', (e) => leave(input, e, commit, String(value ?? '')));
+				const was = String(value ?? '');
+				const commit = () => { if (input.value === was) return; const n = input.value.trim() === '' ? null : Number(input.value); if (n === null || Number.isFinite(n)) set(n); };
+				const save = keyedField(input, commit);
+				input.addEventListener('keydown', (e) => leave(input, e, save, was));
 				return;
 			}
 			case 'date': {
 				// Shown as people read it ("1 Dec 2026"); the date field takes its place while it is being edited.
 				if (value !== null && value !== undefined && value !== '') cell.createSpan({ cls: 'metadata-date-text', text: formatPropertyDate(value) });
 				const input = cell.createEl('input', { type: 'date', value: value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''), attr: { 'aria-label': key } });
-				input.addEventListener('change', () => set(input.value || null));
 				const was = input.value;
-				input.addEventListener('keydown', (e) => leave(input, e, () => { if (input.value !== was) set(input.value || null); }, was));
+				const commit = () => { if (input.value !== was) set(input.value || null); };
+				const save = keyedField(input, commit);
+				input.addEventListener('keydown', (e) => leave(input, e, save, was));
 				return;
 			}
 			case 'list': {
@@ -515,6 +517,21 @@ class PropertiesWidget extends WidgetType {
 	}
 }
 
+/**
+ * Saving a number or date field. Its change event comes with each key that changes it (a digit typed into a date,
+ * ↑ ↓ stepping either), and saving draws the table again, which would take the field away mid-edit: changes made
+ * from the keyboard are saved on Enter or on leaving the field; one picked with the mouse (the calendar, the
+ * arrows) is saved at once.
+ */
+function keyedField(input: HTMLInputElement, commit: () => void): () => void {
+	let keyed = false;
+	input.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== 'Escape' && e.key !== 'Tab') keyed = true; });
+	input.addEventListener('change', () => { if (!keyed) commit(); });
+	input.addEventListener('blur', () => { if (keyed) { keyed = false; commit(); } });
+	// Saved by Enter (or put back by Esc): leaving afterwards has nothing more to save.
+	return () => { keyed = false; commit(); };
+}
+
 /** The first property's value, to move on from (not to edit). */
 function firstField(rows: HTMLElement): HTMLElement | null {
 	return rows.querySelector<HTMLElement>('.metadata-property[data-key] .metadata-property-value');
@@ -540,7 +557,8 @@ function settle(cell: HTMLElement, commit: () => void, want?: { key: string; par
 
 /**
  * Keys on a property's name or value while moving (the cell has the focus, not its field): ↑ ↓ the same cell in the
- * row above or below, past the first row to the title and past the last to "+ Add property"; ← → between the name
+ * row above or below, past the first row to the Properties heading (Enter folds them) and past the last to
+ * "+ Add property"; ← → between the name
  * and the value; Enter edits it (a checkbox is ticked or cleared); Esc goes back to the text.
  */
 function cellKeys(view: EditorView, cell: HTMLElement, part: 'key' | 'value'): void {
@@ -556,7 +574,7 @@ function cellKeys(view: EditorView, cell: HTMLElement, part: 'key' | 'value'): v
 				const up = e.key === 'ArrowUp';
 				const sibling = (up ? row.previousElementSibling : row.nextElementSibling) as HTMLElement | null;
 				if (sibling?.dataset.key) sibling.querySelector<HTMLElement>(sel)?.focus();
-				else if (up) toTitle(view);
+				else if (up) { const head = box?.querySelector<HTMLElement>('.metadata-toggle'); if (head) head.focus(); else toTitle(view); }
 				else box?.querySelector<HTMLElement>('.metadata-add-button')?.focus();
 				return;
 			}
