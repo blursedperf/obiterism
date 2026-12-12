@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **AGLC4's explanations are readable in dark mode.** Pointing at an underlined citation showed a pale grey card whose text was nearly invisible; editor popups now take the theme's colours in light and dark mode.
+
 ## v1.11.1
 
 - **Databases: the table's left edge shows again.** The names column, which stays put as a table scrolls sideways, covered the table's left border; the border is drawn again over it.

@@ -667,7 +667,10 @@ body.heading-rules .cm-line.cm-lp-h2 { border-bottom: 1px solid var(--fen-hairli
 .cm-panel.cm-search [name=close] { position: static; margin-left: auto; border: none; background: none; font-size: 18px; }
 .cm-searchMatch { background: rgba(var(--fen-yellow-rgb), 0.3); outline: 1px solid rgba(var(--fen-yellow-rgb), 0.6); }
 .cm-searchMatch-selected { background: rgba(var(--fen-orange-rgb), 0.45); }
-.cm-tooltip { background: var(--fen-bg-alt); color: var(--text-normal); border: var(--border-width) solid color-mix(in srgb, var(--fen-border-strong) 55%, var(--fen-border-subtle)) !important; border-radius: var(--radius-l); box-shadow: var(--fen-shadow); font-family: var(--font-interface); font-size: var(--text-sm); user-select: text; }
+/* Tooltips in the theme's colours. CodeMirror's own theme (light grey, as the editor is never marked dark) has a
+   stronger selector, so this one names the editor and the body to win over it. */
+body .cm-editor .cm-tooltip-section:not(:first-child) { border-top-color: var(--fen-hairline); }
+.cm-tooltip, body .cm-editor .cm-tooltip { background: var(--fen-bg-alt); color: var(--text-normal); border: var(--border-width) solid color-mix(in srgb, var(--fen-border-strong) 55%, var(--fen-border-subtle)) !important; border-radius: var(--radius-l); box-shadow: var(--fen-shadow); font-family: var(--font-interface); font-size: var(--text-sm); user-select: text; }
 
 /* ----------------------------------------------------------------------- reading view */
 .markdown-reading-view { overflow: auto; scrollbar-gutter: stable; user-select: text; }
