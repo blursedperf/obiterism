@@ -128,7 +128,7 @@ npm run check:example   # a fresh copy of the example pond, opened in the app: c
    `.github/workflows/release.yml`: tests, installers for Linux (x64, arm64), macOS and Windows (x64, arm64), and the
    GitHub release.
 
-Latest release: **1.11.1**: visual polish: checkboxes drawn in the accent (app.css), light mode's dark chrome takes the accent (`darkChromeAccentVars`), tasks keep their boxes in Pages/Word/HTML, a narrow-pane view menu in databases, and the database left border. 0.33.2 was tagged but its release run failed, so it has no installers. Ask the owner before pushing tags or releasing.
+Latest release: **1.11.2**: editor popups (CodeMirror tooltips) take the theme's colours, so AGLC4 explanations read in dark mode (app.css overrides CodeMirror's stronger light theme); App Store header images in the reeds' teal. 0.33.2 was tagged but its release run failed, so it has no installers. Ask the owner before pushing tags or releasing.
 
 ## Mobile port (iPhone and iPad)
 

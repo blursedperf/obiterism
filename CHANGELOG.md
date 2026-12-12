@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.11.2
 
 - **AGLC4's explanations are readable in dark mode.** Pointing at an underlined citation showed a pale grey card whose text was nearly invisible; editor popups now take the theme's colours in light and dark mode.
 
