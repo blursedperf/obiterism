@@ -77,9 +77,10 @@ export function titleElement(name: string, h: TitleHandlers): HTMLElement {
 		if (e.key === 'Enter' || e.key === 'ArrowDown') {
 			e.preventDefault();
 			void commit();
-			// ↓ stops at the control under the title that adds a property, when the note has one; Enter goes to the text.
+			// ↓ goes to the properties (the first value, or the header of a folded table, or the button that adds the
+			// first property) when the note shows them; Enter goes to the text.
 			const add = e.key === 'ArrowDown'
-				? wrap.closest('.cm-editor')?.querySelector<HTMLElement>('.cm-properties:not(.is-empty) .metadata-add-button, .cm-add-property')
+				? wrap.closest('.cm-editor')?.querySelector<HTMLElement>('.cm-properties:not(.is-empty):not(.is-collapsed) .metadata-property[data-key] .metadata-property-value input, .cm-properties:not(.is-empty):not(.is-collapsed) .metadata-add-button, .cm-properties.is-collapsed:not(.is-empty) .metadata-toggle, .cm-add-property')
 				: null;
 			if (add) add.focus();
 			else h.toText();

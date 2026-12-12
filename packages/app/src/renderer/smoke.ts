@@ -1019,7 +1019,7 @@ export async function runSmoke(app: App): Promise<void> {
 		await sleep(200);
 		if (!view.editor.getValue().startsWith('---\n---\n')) problems.push(`no properties block: ${JSON.stringify(view.editor.getValue().slice(0, 20))}`);
 		if (!(document.activeElement instanceof HTMLInputElement && document.activeElement.closest('.cm-properties'))) problems.push('no property name field focused');
-		// With properties, the header's + is the control: ↑ from the line after the properties reaches it.
+		// With properties, the "+ Add property" under the table is the control: ↑ from the line after the properties reaches it.
 		view.editor.setValue('---\ncourse: Torts\n---\nBody\n');
 		await until(() => view.editor.getValue().startsWith('---\ncourse') && !!view.contentEl.querySelector('.cm-properties .metadata-add-button'), 2000);
 		view.editor.setCursor({ line: 3, ch: 1 });
@@ -1028,7 +1028,7 @@ export async function runSmoke(app: App): Promise<void> {
 		await sleep(30);
 		if (!(document.activeElement as HTMLElement | null)?.matches('.cm-properties .metadata-add-button')) problems.push(`↑ below the properties went to ${(document.activeElement as HTMLElement | null)?.className} (line ${view.editor.getCursor().line}, doc ${JSON.stringify(view.editor.getValue())}, + ${!!view.contentEl.querySelector('.cm-properties .metadata-add-button')})`);
 		if (add()) problems.push('the Add property button shows in a note that has properties');
-		// Inside the table, ↑ goes up a row, and from the first row to the +, even when the field left was changed.
+		// Inside the table, ↑ goes up a row, and from the first row to the title, even when the field left was changed.
 		view.editor.setValue('---\ncourse: Torts\nweek: one\n---\nBody\n');
 		view.editor.setCursor({ line: 4, ch: 1 });
 		const valueOf = (k: string) => view.contentEl.querySelector<HTMLInputElement>(`.cm-properties .metadata-property[data-key="${k}"] .metadata-property-value input`);
@@ -1042,10 +1042,26 @@ export async function runSmoke(app: App): Promise<void> {
 		if (!view.editor.getValue().includes('week: two')) problems.push(`leaving a changed value with ↑ did not save it: ${JSON.stringify(view.editor.getValue())}`);
 		key(document.activeElement!, 'ArrowUp');
 		await sleep(60);
-		if (!(document.activeElement as HTMLElement | null)?.matches('.cm-properties .metadata-add-button')) problems.push(`↑ from the first property went to ${(document.activeElement as HTMLElement | null)?.className}`);
-		(document.activeElement as HTMLElement | null)?.click();
+		if (!(document.activeElement as HTMLElement | null)?.matches('textarea.inline-title')) problems.push(`↑ from the first property went to ${(document.activeElement as HTMLElement | null)?.className}`);
+		// Enter in a value saves it and goes to the "+ Add property" under the table; pressing it opens a new row, and ↓ from it goes to the text.
+		valueOf('week')!.focus();
+		valueOf('week')!.select();
+		document.execCommand('insertText', false, 'three');
+		key(document.activeElement!, 'Enter');
 		await sleep(80);
-		if (!(document.activeElement as HTMLElement | null)?.matches('.cm-properties .metadata-property.is-new input')) problems.push('pressing the + reached with ↑ did not open a new property row');
+		const plus = () => view.contentEl.querySelector<HTMLElement>('.cm-properties .metadata-add-row .metadata-add-button');
+		if (!view.editor.getValue().includes('week: three')) problems.push(`Enter in a value did not save it: ${JSON.stringify(view.editor.getValue())}`);
+		if (document.activeElement !== plus()) problems.push(`Enter in a value went to ${(document.activeElement as HTMLElement | null)?.className}, not the + under the table`);
+		key(document.activeElement!, 'ArrowUp');
+		await sleep(30);
+		if (document.activeElement !== valueOf('week')) problems.push(`↑ from the + went to ${(document.activeElement as HTMLElement | null)?.className}, not the last property`);
+		plus()?.focus();
+		key(document.activeElement!, 'ArrowDown');
+		await sleep(30);
+		if (document.activeElement !== cm.contentDOM || view.editor.getCursor().line !== 4) problems.push(`↓ from the + did not reach the text's first line (line ${view.editor.getCursor().line})`);
+		plus()?.click();
+		await sleep(80);
+		if (!(document.activeElement as HTMLElement | null)?.matches('.cm-properties .metadata-property.is-new input')) problems.push('pressing the + did not open a new property row');
 		leaf.detach();
 		await sleep(80);
 		await vault.delete(note);

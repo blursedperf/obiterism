@@ -186,12 +186,6 @@ class PropertiesWidget extends WidgetType {
 		if (this.entries.length) toggle.createSpan({ cls: 'metadata-toggle-count', text: String(this.entries.length) });
 
 		const actions = head.createDiv({ cls: 'metadata-header-actions' });
-		const add = actions.createEl('button', {
-			cls: 'metadata-add-button clickable-icon',
-			attr: { type: 'button', 'aria-label': 'Add property', title: 'Add property' },
-		});
-		setIcon(add, 'plus');
-		topControlKeys(view, add);
 		const yamlBtn = actions.createEl('button', {
 			cls: 'metadata-yaml-button clickable-icon',
 			attr: { type: 'button', 'aria-label': 'Edit as YAML', title: 'Edit as YAML' },
@@ -200,6 +194,23 @@ class PropertiesWidget extends WidgetType {
 
 		const rows = box.createDiv({ cls: 'metadata-properties' });
 		for (const [key, value] of this.entries) this.row(view, rows, key, value);
+
+		// Under the rows, "+ Add property": Enter in a value comes here, so Enter again adds another and ↓ goes to the text.
+		const add = box.createDiv({ cls: 'metadata-add-row' }).createEl('button', {
+			cls: 'metadata-add-button',
+			attr: { type: 'button', title: 'Add a property to this note' },
+		});
+		setIcon(add.createSpan({ cls: 'metadata-add-icon' }), 'plus');
+		add.createSpan({ text: 'Add property' });
+		addButtonKeys(view, add, rows);
+		toggle.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowUp') { if (toTitle(view)) e.preventDefault(); }
+			else if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				if (collapsedViews.get(view)) toBody(view);
+				else (firstField(rows) ?? add).focus();
+			}
+		});
 
 		const setCollapsed = (next: boolean) => {
 			collapsedViews.set(view, next);
@@ -301,7 +312,7 @@ class PropertiesWidget extends WidgetType {
 			apply(view, { op: 'set', key, value: v });
 		};
 		const leave = (input: HTMLInputElement, e: KeyboardEvent, commit: () => void) => {
-			if (e.key === 'Enter') { e.preventDefault(); commit(); input.blur(); view.focus(); }
+			if (e.key === 'Enter') { e.preventDefault(); toAdd(cell, commit); }
 			else if (e.key === 'Escape') { e.preventDefault(); input.blur(); view.focus(); }
 		};
 		switch (type) {
@@ -309,6 +320,7 @@ class PropertiesWidget extends WidgetType {
 				const box = cell.createEl('input', { type: 'checkbox', attr: { 'aria-label': key } });
 				box.checked = value === true;
 				box.addEventListener('change', () => set(box.checked));
+				box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); toAdd(cell, () => {}); } });
 				return;
 			}
 			case 'number': {
@@ -343,7 +355,9 @@ class PropertiesWidget extends WidgetType {
 				const suggest = new InputSuggest(input, { source: () => (this.source?.values(key) ?? []).filter((v) => !items.includes(v)), onChoose: addItem, cls: 'mod-property-suggest', anchor: cell });
 				this.dropdown(cell, suggest, () => (this.source?.values(key) ?? []).some((v) => !items.includes(v)));
 				input.addEventListener('keydown', (e) => {
-					if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addItem(); }
+					// Enter adds what is typed; with nothing typed, it moves on to the + below.
+					if (e.key === 'Enter' && !input.value.trim()) { e.preventDefault(); toAdd(cell, () => {}); }
+					else if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addItem(); }
 					else if (e.key === 'Backspace' && input.value === '' && items.length) set(items.slice(0, -1), true);
 					else if (e.key === 'Escape') { input.blur(); view.focus(); }
 				});
@@ -486,29 +500,72 @@ function focusValue(row: HTMLElement) {
 	row.querySelector<HTMLElement>('.metadata-property-value input')?.focus();
 }
 
+/** The first field of the table: the first property's value. */
+function firstField(rows: HTMLElement): HTMLElement | null {
+	return rows.querySelector<HTMLElement>('.metadata-property[data-key] .metadata-property-value input');
+}
+
+/** The last property's value (or its name, when the value can't take focus). */
+function lastField(rows: HTMLElement): HTMLElement | null {
+	const last = [...rows.querySelectorAll<HTMLElement>('.metadata-property[data-key]')].pop();
+	return last?.querySelector<HTMLElement>('.metadata-property-value input') ?? last?.querySelector<HTMLElement>('.metadata-property-key input') ?? null;
+}
+
 /**
- * ↑ in a property's row: the same field (name or value) in the row above; from the first row, the header's +, so
- * another property can be added without leaving the table. A number or date keeps ↑ for stepping its value, and an
- * open suggestion list keeps it for its choices.
+ * Enter in a value: save it and go to the "+ Add property" under the table, so Enter again adds another property and
+ * ↓ goes to the text. Saving draws the table again; the new table focuses its own +.
+ */
+function toAdd(cell: HTMLElement, commit: () => void): void {
+	const want = { part: 'plus' } as const;
+	pendingFocus = want;
+	commit();
+	if (pendingFocus !== want) return;
+	pendingFocus = null;
+	cell.closest('.cm-properties')?.querySelector<HTMLElement>('.metadata-add-button')?.focus();
+}
+
+/** ↑ to the note's title, with the caret at its end; false when the note shows none. */
+function toTitle(view: EditorView): boolean {
+	const title = view.dom.querySelector<HTMLTextAreaElement>('textarea.inline-title');
+	if (!title) return false;
+	title.focus();
+	title.setSelectionRange(title.value.length, title.value.length);
+	return true;
+}
+
+/**
+ * ↑ and ↓ in a property's row: the same field (name or value) in the row above or below; ↑ from the first row goes to
+ * the title, and ↓ from the last to the "+ Add property" under the table. A number or date keeps ↑ ↓ for stepping its
+ * value, and an open suggestion list keeps them for its choices.
  */
 function upFromRow(row: HTMLElement): void {
 	row.addEventListener('keydown', (e) => {
-		if (e.key !== 'ArrowUp' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+		if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 		const target = e.target as HTMLElement;
 		if (target instanceof HTMLInputElement && (target.type === 'number' || target.type === 'date')) return;
 		const box = row.closest<HTMLElement>('.cm-properties');
-		const above = row.previousElementSibling as HTMLElement | null;
+		const up = e.key === 'ArrowUp';
+		const sibling = (up ? row.previousElementSibling : row.nextElementSibling) as HTMLElement | null;
 		const part = target.closest('.metadata-property-value') ? 'value' : 'key';
-		const next = above?.dataset.key
-			? part === 'key' ? above.querySelector<HTMLElement>('.metadata-property-key input') : above.querySelector<HTMLElement>('.metadata-property-value input')
-			: box?.querySelector<HTMLElement>('.metadata-add-button');
+		let next: HTMLElement | null | undefined;
+		let want: typeof pendingFocus;
+		if (sibling?.dataset.key) {
+			next = part === 'key' ? sibling.querySelector<HTMLElement>('.metadata-property-key input') : sibling.querySelector<HTMLElement>('.metadata-property-value input');
+			want = { key: sibling.dataset.key, part };
+		} else if (up) {
+			next = box?.closest('.cm-editor')?.querySelector<HTMLElement>('textarea.inline-title');
+			want = null;
+		} else {
+			next = box?.querySelector<HTMLElement>('.metadata-add-button');
+			want = { part: 'plus' };
+		}
 		if (!next) return;
 		e.preventDefault();
 		// Leaving a changed field commits it, which draws the table again: the new table focuses the same place.
-		const want = above?.dataset.key ? { key: above.dataset.key, part } as const : { part: 'plus' } as const;
-		pendingFocus = want;
+		if (want) pendingFocus = want;
 		next.focus();
-		if (pendingFocus === want) pendingFocus = null;
+		if (next instanceof HTMLTextAreaElement) next.setSelectionRange(next.value.length, next.value.length);
+		if (want && pendingFocus === want) pendingFocus = null;
 	});
 }
 
@@ -544,9 +601,26 @@ function toBody(view: EditorView): void {
 	view.focus();
 }
 
-/** The control at the top of the note that adds a property: the header's + of a note with properties, or the button under the title. */
+/**
+ * The control ↑ reaches from the text's first line: the "+ Add property" under the table of a note with properties
+ * (its header, when the table is folded), or the button under the title.
+ */
 function topControl(view: EditorView): HTMLElement | null {
-	return view.dom.querySelector<HTMLElement>('.cm-properties:not(.is-empty) .metadata-add-button, .cm-add-property');
+	return view.dom.querySelector<HTMLElement>('.cm-properties:not(.is-empty):not(.is-collapsed) .metadata-add-button, .cm-properties.is-collapsed:not(.is-empty) .metadata-toggle, .cm-add-property');
+}
+
+/** Keys on the "+ Add property" under the table: ↑ the last property, ↓ or Esc the text. Enter and Space press it. */
+function addButtonKeys(view: EditorView, el: HTMLElement, rows: HTMLElement): void {
+	el.addEventListener('keydown', (e) => {
+		if (e.key === 'ArrowUp') {
+			const last = lastField(rows);
+			if (last) { e.preventDefault(); last.focus(); }
+			else if (toTitle(view)) e.preventDefault();
+		} else if (e.key === 'ArrowDown' || e.key === 'Escape') {
+			e.preventDefault();
+			toBody(view);
+		}
+	});
 }
 
 /** Keys on the add-property control: ↑ the title, ↓ or Esc the text. Enter and Space press it, as any button. */

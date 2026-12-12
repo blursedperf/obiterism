@@ -48,9 +48,10 @@ its kind; click it to choose another (text, list, number, checkbox or date). The
 note and is kept in `.fen/types.json`, the way Obsidian keeps it. Names you have used in other notes are suggested as you
 type, and a value's field lists the values that property has elsewhere (or open the list with its ▾). **⌘;** adds one,
 a name no note uses yet then asks its kind (**← →** and **Enter**, with a guess from the name chosen first);
-**+ Add property** under the title of a note that has none yet (or the **+** in the Properties heading). From
-the keyboard, **↑** on the note's first line reaches that button and **↓** from the title does too; **Enter** presses it,
-**↓** or **Esc** returns to the text.
+so does **+ Add property**, under the title of a note that has none yet and under the table of one that has some. From
+the keyboard, **↑** on the note's first line reaches that button; **Enter** presses it, **↓** or **Esc** returns to the
+text. **Enter** in a value saves it and moves to **+ Add property**, so **Enter** again adds another and **↓** goes on to
+the text. **↑** and **↓** move between the rows, and from the first row up to the title.
 **Edit as YAML** shows them as written. A note opens with the cursor below its properties, or under its first heading
 when one comes straight after them.
 

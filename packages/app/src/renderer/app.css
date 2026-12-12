@@ -751,7 +751,17 @@ body { --prop-row: max(24px, calc(var(--row-h) + 2px)); }
 	font-weight: var(--font-normal); text-transform: none; letter-spacing: 0; color: var(--text-faint);
 }
 .metadata-header-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-.metadata-container.is-collapsed .metadata-properties { display: none; }
+.metadata-container.is-collapsed :is(.metadata-properties, .metadata-add-row) { display: none; }
+/* Under the rows, "+ Add property": quiet, as the one under a title is, and where Enter in a value goes next. */
+.metadata-add-row { padding: 2px var(--space-1); border-top: var(--border-width) solid var(--fen-hairline); }
+.cm-properties .metadata-add-button {
+	display: flex; align-items: center; justify-content: flex-start; gap: var(--space-1); width: 100%; height: calc(var(--prop-row) - 4px); min-height: 0;
+	padding: 0 var(--space-1); border: none; border-radius: var(--radius-s); background: none; box-shadow: none;
+	font-family: var(--font-chrome); font-size: var(--text-sm); color: var(--text-faint); text-align: left; cursor: var(--cursor);
+}
+.cm-properties .metadata-add-icon { display: flex; }
+.cm-properties .metadata-add-icon .svg-icon { width: 12px; height: 12px; }
+.cm-properties .metadata-add-button:hover { background: var(--fen-hover); color: var(--text-muted); }
 /* One grid for every row: the names' column is as wide as the longest name (up to half), so a long name in a narrow
    pane isn't cut short while the values' column has room to spare. */
 .metadata-properties { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); }
@@ -806,13 +816,13 @@ body { --prop-row: max(24px, calc(var(--row-h) + 2px)); }
 .cm-properties input.is-invalid { color: var(--fen-red-text, var(--fen-red)); }
 .cm-properties .metadata-property-value input[type="date"] { width: auto; }
 .cm-properties .metadata-property-value input[type="checkbox"] { width: 13px; height: 13px; margin: 0 var(--space-1); accent-color: var(--fen-blue); cursor: var(--cursor); }
-.cm-properties .metadata-add-button, .cm-properties .metadata-yaml-button {
+.cm-properties .metadata-yaml-button {
 	width: 18px; height: 18px; min-width: 18px; min-height: 18px; border-radius: var(--radius-s); align-self: center;
 }
-.is-touch .cm-properties :is(.metadata-property-type, .metadata-property-dropdown, .metadata-add-button, .metadata-yaml-button) {
+.is-touch .cm-properties :is(.metadata-property-type, .metadata-property-dropdown, .metadata-yaml-button) {
 	width: 32px; height: 32px; min-width: 32px; min-height: 32px;
 }
-.cm-properties .metadata-add-button .svg-icon,
+.is-touch .cm-properties .metadata-add-button { height: 32px; }
 .cm-properties .metadata-yaml-button .svg-icon { width: 12px; height: 12px; }
 /* A new property's kind, chosen after its name: a row of kinds, the one chosen in the selected look (← → move). */
 .cm-properties .metadata-kind-choice { display: flex; align-items: center; gap: 2px; height: var(--prop-row); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -847,7 +857,7 @@ body { --prop-row: max(24px, calc(var(--row-h) + 2px)); }
 .cm-editor .cm-add-property:focus-visible, .cm-editor .cm-properties .metadata-add-button:focus-visible {
 	background: var(--fen-selected); box-shadow: var(--fen-selected-ring); color: var(--fen-blue-text); outline: none;
 }
-/* The heading's + and </> show while the box is pointed at or being edited (always on touch screens). */
+/* The heading's </> shows while the box is pointed at or being edited (always on touch screens). */
 .cm-properties .metadata-header-actions { opacity: 0; }
 .cm-properties:is(:hover, :focus-within) .metadata-header-actions, .is-touch .cm-properties .metadata-header-actions { opacity: 1; }
 /* An empty block (---, ---) takes no room until a property is added. */
