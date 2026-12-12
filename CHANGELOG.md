@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.11.3
 
 - **+ Add property sits under the properties.** It moved from the Properties heading to a row under the table. **Enter** in a value saves it and moves there, so **Enter** again adds another property and **↓** goes on to the note's first line. **↑** and **↓** move between the rows; from the first row, **↑** goes to the title.
 
