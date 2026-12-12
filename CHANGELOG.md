@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.12.0
 
 - **Move through properties with the arrow keys, and Enter to edit.** **↑ ↓** go from property to property (above the first to the Properties heading, where **Enter** folds them, then the title; below the last to **+ Add property**) and **← →** between a name and its value, without editing. **Enter** edits the one you're on; **Enter** again saves it and you can carry on moving (**Esc** puts it back). While editing, **↑ ↓** step a number or go through the suggestions. A new property's **Enter** still goes on to **+ Add property**, for adding several. A date or a number edited from the keyboard is saved on **Enter** (or on leaving it), so typing a date no longer loses the field after its first digit. The heading, each name and value, and **+ Add property** show where you are with one look: an accent ring and tint across the full width.
 

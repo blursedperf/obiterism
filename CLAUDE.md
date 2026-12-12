@@ -128,7 +128,7 @@ npm run check:example   # a fresh copy of the example pond, opened in the app: c
    `.github/workflows/release.yml`: tests, installers for Linux (x64, arm64), macOS and Windows (x64, arm64), and the
    GitHub release.
 
-Latest release: **1.11.4**: ↑ moves up through properties when a field's suggestion list is open (`InputSuggest` leaves ↑ to the field until something is typed or chosen). In 1.11.3, + Add property moved under the properties table (`.metadata-add-row`). 0.33.2 was tagged but its release run failed, so it has no installers. Ask the owner before pushing tags or releasing.
+Latest release: **1.12.0**: properties from the keyboard (`cellKeys` in `properties-editor.ts`): ↑ ↓ ← → move between names and values (the cell div has the focus), Enter edits (the field has it), Enter again saves and goes back to moving; ↑ from the first reaches the heading. Number and date fields save on Enter or blur when keyed (`keyedField`). The offscreen smoke window never matches `:focus`, so screenshots can't show these highlights. 0.33.2 was tagged but its release run failed, so it has no installers. Ask the owner before pushing tags or releasing.
 
 ## Mobile port (iPhone and iPad)
 
